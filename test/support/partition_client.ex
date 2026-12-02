@@ -1,4 +1,4 @@
-defmodule ZenticRelay.PartitionClient do
+defmodule ZentlinkRelay.PartitionClient do
   use WebSockex
 
   def start(url, observer) do

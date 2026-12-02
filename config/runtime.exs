@@ -1,8 +1,8 @@
 import Config
 
 if config_env() == :prod do
-  {:ok, operations} = ZenticRelay.Config.load()
+  {:ok, operations} = ZentlinkRelay.Config.load()
 
-  config :zentic_relay,
+  config :zentlink_relay,
     runtime: operations
 end

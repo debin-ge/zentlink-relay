@@ -1,31 +1,31 @@
-defmodule ZenticRelay.RouterIntegrationTest do
+defmodule ZentlinkRelay.RouterIntegrationTest do
   use ExUnit.Case, async: false
 
   setup do
-    assert ZenticRelay.Metrics.value(:active_websockets) == 0
+    assert ZentlinkRelay.Metrics.value(:active_websockets) == 0
 
     on_exit(fn ->
-      assert_eventually(fn -> ZenticRelay.Metrics.value(:active_websockets) == 0 end)
+      assert_eventually(fn -> ZentlinkRelay.Metrics.value(:active_websockets) == 0 end)
     end)
 
     reference = {:router_integration, System.unique_integer([:positive])}
 
     start_supervised!(
-      {ZenticRelay.Listener,
+      {ZentlinkRelay.Listener,
        ref: reference,
-       config: ZenticRelay.Config.defaults(),
+       config: ZentlinkRelay.Config.defaults(),
        ip: {127, 0, 0, 1},
        port: 0,
        acceptors: 4,
        max_connections: 1_000}
     )
 
-    port = ZenticRelay.Listener.port(reference)
+    port = ZentlinkRelay.Listener.port(reference)
     %{port: port}
   end
 
   test "a locally owned websocket request upgrades", %{port: port} do
-    active_websockets = ZenticRelay.Metrics.value(:active_websockets)
+    active_websockets = ZentlinkRelay.Metrics.value(:active_websockets)
     {socket, response} = open_websocket(port, "srv_local")
     assert "HTTP/1.1 101" <> _ = response
     close_websocket(socket, active_websockets)
@@ -37,7 +37,7 @@ defmodule ZenticRelay.RouterIntegrationTest do
     assert "HTTP/1.1 426" <> _ =
              request(port, "/ws?serverId=#{server_id}&role=client&v=2")
 
-    assert :undefined == ZenticRelay.Ownership.owner_pid(server_id)
+    assert :undefined == ZentlinkRelay.Ownership.owner_pid(server_id)
   end
 
   test "an incomplete websocket handshake is rejected before it claims session ownership", %{
@@ -52,7 +52,7 @@ defmodule ZenticRelay.RouterIntegrationTest do
         ["Upgrade: websocket\r\n"]
       )
 
-    assert :undefined == ZenticRelay.Ownership.owner_pid(server_id)
+    assert :undefined == ZentlinkRelay.Ownership.owner_pid(server_id)
     assert "HTTP/1.1 426" <> _ = response
   end
 
@@ -62,7 +62,7 @@ defmodule ZenticRelay.RouterIntegrationTest do
     assert "HTTP/1.1 400" <> _ =
              request(port, "/ws?serverId=#{server_id}&role=client&v=2", websocket_headers())
 
-    assert :undefined == ZenticRelay.Ownership.owner_pid(server_id)
+    assert :undefined == ZentlinkRelay.Ownership.owner_pid(server_id)
 
     connection_id = String.duplicate("c", 257)
 
@@ -76,10 +76,10 @@ defmodule ZenticRelay.RouterIntegrationTest do
 
   test "health is live while readiness blocks new websocket ownership" do
     visible_cluster_size =
-      length(:syn.subcluster_nodes(:registry, :zentic_relay_owners)) + 1
+      length(:syn.subcluster_nodes(:registry, :zentlink_relay_owners)) + 1
 
     config = %{
-      ZenticRelay.Config.defaults()
+      ZentlinkRelay.Config.defaults()
       | minimum_cluster_size: visible_cluster_size + 1
     }
 
@@ -105,7 +105,7 @@ defmodule ZenticRelay.RouterIntegrationTest do
     end)
 
     {:local, _owner, _reservation} =
-      :rpc.call(peer_node, ZenticRelay.Ownership, :route, [server_id, "peer-target"])
+      :rpc.call(peer_node, ZentlinkRelay.Ownership, :route, [server_id, "peer-target"])
 
     owner = await_owner(server_id)
     assert is_pid(owner)
@@ -120,7 +120,7 @@ defmodule ZenticRelay.RouterIntegrationTest do
   test "local admission pressure cannot suppress a remote owner reroute" do
     {peer, peer_node} = start_peer()
     server_id = "srv_remote_at_capacity_#{System.unique_integer([:positive])}"
-    port = start_listener(ZenticRelay.Config.defaults(), max_websockets: 1)
+    port = start_listener(ZentlinkRelay.Config.defaults(), max_websockets: 1)
     {local_socket, "HTTP/1.1 101" <> _response} = open_websocket(port, "local-capacity-holder")
 
     on_exit(fn ->
@@ -134,7 +134,7 @@ defmodule ZenticRelay.RouterIntegrationTest do
     end)
 
     {:local, _owner, _reservation} =
-      :rpc.call(peer_node, ZenticRelay.Ownership, :route, [server_id, "peer-target"])
+      :rpc.call(peer_node, ZentlinkRelay.Ownership, :route, [server_id, "peer-target"])
 
     owner = await_owner(server_id)
     assert node(owner) == peer_node
@@ -145,7 +145,7 @@ defmodule ZenticRelay.RouterIntegrationTest do
   end
 
   test "metrics exposes local names and values", %{port: port} do
-    before = ZenticRelay.Metrics.snapshot()
+    before = ZentlinkRelay.Metrics.snapshot()
     {socket, _response} = open_websocket(port, "srv_metrics")
 
     {:ok, <<0x81, sync_bytes, _sync_payload::binary-size(sync_bytes)>>} =
@@ -208,7 +208,7 @@ defmodule ZenticRelay.RouterIntegrationTest do
     :ok = :gen_tcp.send(socket, <<0x88, 0x80, mask::binary>>)
 
     assert_eventually(fn ->
-      ZenticRelay.Metrics.value(:active_websockets) == active_websockets
+      ZentlinkRelay.Metrics.value(:active_websockets) == active_websockets
     end)
 
     :ok = :gen_tcp.close(socket)
@@ -230,7 +230,7 @@ defmodule ZenticRelay.RouterIntegrationTest do
   end
 
   defp metric_value(metrics, name) do
-    [_, value] = Regex.run(~r/zentic_relay_#{name} (\d+)/, metrics)
+    [_, value] = Regex.run(~r/zentlink_relay_#{name} (\d+)/, metrics)
     String.to_integer(value)
   end
 
@@ -245,13 +245,15 @@ defmodule ZenticRelay.RouterIntegrationTest do
 
     :ok = :rpc.call(peer_node, :application, :set_env, [:syn, :strict_mode, true])
     {:ok, _apps} = :rpc.call(peer_node, :application, :ensure_all_started, [:syn])
-    :ok = :rpc.call(peer_node, :syn, :add_node_to_scopes, [[:zentic_relay_owners]])
+    :ok = :rpc.call(peer_node, :syn, :add_node_to_scopes, [[:zentlink_relay_owners]])
 
-    config = %{ZenticRelay.Config.defaults() | port: 0}
+    config = %{ZentlinkRelay.Config.defaults() | port: 0}
 
-    :ok = :rpc.call(peer_node, :application, :set_env, [:zentic_relay, :runtime, config])
+    :ok = :rpc.call(peer_node, :application, :set_env, [:zentlink_relay, :runtime, config])
 
-    assert {:ok, _apps} = :rpc.call(peer_node, :application, :ensure_all_started, [:zentic_relay])
+    assert {:ok, _apps} =
+             :rpc.call(peer_node, :application, :ensure_all_started, [:zentlink_relay])
+
     {peer, peer_node}
   end
 
@@ -261,7 +263,7 @@ defmodule ZenticRelay.RouterIntegrationTest do
   end
 
   defp await_owner(server_id, deadline) do
-    case ZenticRelay.Ownership.owner_pid(server_id) do
+    case ZentlinkRelay.Ownership.owner_pid(server_id) do
       owner when is_pid(owner) ->
         owner
 
@@ -279,7 +281,7 @@ defmodule ZenticRelay.RouterIntegrationTest do
     reference = {:router_integration_configured, System.unique_integer([:positive])}
 
     start_supervised!(
-      {ZenticRelay.Listener,
+      {ZentlinkRelay.Listener,
        [
          ref: reference,
          config: config,
@@ -290,6 +292,6 @@ defmodule ZenticRelay.RouterIntegrationTest do
        ] ++ options}
     )
 
-    ZenticRelay.Listener.port(reference)
+    ZentlinkRelay.Listener.port(reference)
   end
 end

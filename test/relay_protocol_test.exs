@@ -1,8 +1,8 @@
-defmodule ZenticRelay.RelayProtocolTest do
+defmodule ZentlinkRelay.RelayProtocolTest do
   use ExUnit.Case, async: false
 
   setup do
-    assert ZenticRelay.Metrics.value(:active_websockets) == 0
+    assert ZentlinkRelay.Metrics.value(:active_websockets) == 0
     :ok
   end
 
@@ -78,14 +78,14 @@ defmodule ZenticRelay.RelayProtocolTest do
     {:ok, control} = connect(v2_url(port, "server"))
     assert_receive {:relay_open, ^control}
     assert_control(control, %{"type" => "sync", "connectionIds" => []})
-    frames = ZenticRelay.Metrics.value(:frames_forwarded)
-    bytes = ZenticRelay.Metrics.value(:bytes_forwarded)
+    frames = ZentlinkRelay.Metrics.value(:frames_forwarded)
+    bytes = ZentlinkRelay.Metrics.value(:bytes_forwarded)
 
     :ok = WebSockex.send_frame(control, {:text, ~s({"type":"ping"})})
 
     pong = assert_control_type(control, "pong")
-    assert ZenticRelay.Metrics.value(:frames_forwarded) == frames + 1
-    assert ZenticRelay.Metrics.value(:bytes_forwarded) == bytes + byte_size(pong)
+    assert ZentlinkRelay.Metrics.value(:frames_forwarded) == frames + 1
+    assert ZentlinkRelay.Metrics.value(:bytes_forwarded) == bytes + byte_size(pong)
 
     close_clients([control])
   end
@@ -97,7 +97,7 @@ defmodule ZenticRelay.RelayProtocolTest do
     {:ok, control} = connect(v2_url(port, "server"))
     assert_receive {:relay_open, ^control}
     assert_control(control, %{"type" => "sync", "connectionIds" => []})
-    owner = ZenticRelay.Ownership.owner_pid(v2_server_id(port))
+    owner = ZentlinkRelay.Ownership.owner_pid(v2_server_id(port))
     owner_ref = Process.monitor(owner)
     :ok = :sys.suspend(owner)
 
@@ -136,7 +136,7 @@ defmodule ZenticRelay.RelayProtocolTest do
     {:ok, data} = connect(v2_url(port, "server", "clt_registry_crash"))
     assert_receive {:relay_open, ^data}
 
-    assert Process.whereis(ZenticRelay.Registry) == nil
+    assert Process.whereis(ZentlinkRelay.Registry) == nil
 
     :ok = WebSockex.send_frame(client, {:text, "owner-routed"})
     assert_receive {:relay_frame, ^data, :text, "owner-routed"}
@@ -151,7 +151,7 @@ defmodule ZenticRelay.RelayProtocolTest do
     assert_receive {:relay_open, ^control}
     assert_control(control, %{"type" => "sync", "connectionIds" => []})
 
-    Process.exit(ZenticRelay.Ownership.owner_pid(v2_server_id(port)), :session_conflict)
+    Process.exit(ZentlinkRelay.Ownership.owner_pid(v2_server_id(port)), :session_conflict)
 
     assert_receive {:relay_closed, ^control, {:remote, 1012, "Session owner moved"}}, 1_000
     close_clients([control])
@@ -162,37 +162,37 @@ defmodule ZenticRelay.RelayProtocolTest do
     budget_namespace = {:owner_moved, System.unique_integer([:positive])}
 
     {:ok, connection} =
-      ZenticRelay.Connection.from_query(%{
+      ZentlinkRelay.Connection.from_query(%{
         "serverId" => server_id,
         "role" => "server",
         "v" => "2"
       })
 
-    {:local, owner, reservation} = ZenticRelay.Ownership.route(server_id, "local")
+    {:local, owner, reservation} = ZentlinkRelay.Ownership.route(server_id, "local")
     owner_down = Process.monitor(owner)
     Process.exit(owner, :session_conflict)
     assert_receive {:DOWN, ^owner_down, :process, ^owner, :session_conflict}
 
     assert {:ok, admission} =
-             ZenticRelay.Capacity.admit_connection(
+             ZentlinkRelay.Capacity.admit_connection(
                budget_namespace,
                1,
-               ZenticRelay.Config.defaults().capacity_mutation_timeout_ms
+               ZentlinkRelay.Config.defaults().capacity_mutation_timeout_ms
              )
 
     state = %{
       admission: admission,
-      config: ZenticRelay.Config.defaults(),
+      config: ZentlinkRelay.Config.defaults(),
       connection: connection,
       owner: owner,
       reservation: reservation
     }
 
     assert {[{:close, 1012, "Session expired"}], failed_state} =
-             ZenticRelay.Socket.websocket_init(state)
+             ZentlinkRelay.Socket.websocket_init(state)
 
-    ZenticRelay.Capacity.release_connection(failed_state.admission.token)
-    assert ZenticRelay.Capacity.active_connections(budget_namespace) == 0
+    ZentlinkRelay.Capacity.release_connection(failed_state.admission.token)
+    assert ZentlinkRelay.Capacity.active_connections(budget_namespace) == 0
   end
 
   @tag timeout: 75_000
@@ -354,7 +354,7 @@ defmodule ZenticRelay.RelayProtocolTest do
   end
 
   defp await_no_active_websockets(deadline) do
-    if ZenticRelay.Metrics.value(:active_websockets) == 0 do
+    if ZentlinkRelay.Metrics.value(:active_websockets) == 0 do
       :ok
     else
       if System.monotonic_time(:millisecond) >= deadline do
@@ -390,9 +390,9 @@ defmodule ZenticRelay.RelayProtocolTest do
     reference = {:relay_protocol, System.unique_integer([:positive])}
 
     start_supervised!(
-      {ZenticRelay.Listener,
+      {ZentlinkRelay.Listener,
        ref: reference,
-       config: ZenticRelay.Config.defaults(),
+       config: ZentlinkRelay.Config.defaults(),
        ip: {127, 0, 0, 1},
        port: port,
        acceptors: 4,
@@ -424,6 +424,6 @@ defmodule ZenticRelay.RelayProtocolTest do
   end
 
   defp handshake_metric(outcome, version, type) do
-    ZenticRelay.Metrics.value({:handshake, outcome, version, type})
+    ZentlinkRelay.Metrics.value({:handshake, outcome, version, type})
   end
 end

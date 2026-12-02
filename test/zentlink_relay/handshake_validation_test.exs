@@ -1,7 +1,7 @@
-defmodule ZenticRelay.HandshakeValidationTest do
+defmodule ZentlinkRelay.HandshakeValidationTest do
   use ExUnit.Case, async: true
 
-  alias ZenticRelay.HandshakeValidation
+  alias ZentlinkRelay.HandshakeValidation
 
   @other_unsupported_key_encodings [
     "0100000000000000000000000000000000000000000000000000000000000000",
@@ -80,14 +80,14 @@ defmodule ZenticRelay.HandshakeValidationTest do
   end
 
   test "renders fixed-cardinality handshake counters without route identifiers" do
-    metrics = ZenticRelay.Metrics.render(:unavailable)
+    metrics = ZentlinkRelay.Metrics.render(:unavailable)
 
-    assert metrics =~ "# TYPE zentic_relay_handshake_accepted_total counter"
-    assert metrics =~ "# TYPE zentic_relay_handshake_rejected_total counter"
+    assert metrics =~ "# TYPE zentlink_relay_handshake_accepted_total counter"
+    assert metrics =~ "# TYPE zentlink_relay_handshake_rejected_total counter"
 
     for outcome <- [:accepted, :rejected], version <- [1, 2], type <- [:hello, :e2ee_hello] do
       assert metrics =~
-               ~s(zentic_relay_handshake_#{outcome}_total{routing_version="v#{version}",type="#{type}"})
+               ~s(zentlink_relay_handshake_#{outcome}_total{routing_version="v#{version}",type="#{type}"})
     end
 
     refute metrics =~ "serverId"

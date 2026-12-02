@@ -1,8 +1,8 @@
-defmodule ZenticRelay.OwnershipTest do
+defmodule ZentlinkRelay.OwnershipTest do
   use ExUnit.Case
 
-  alias ZenticRelay.Ownership
-  alias ZenticRelay.Ownership.Owner
+  alias ZentlinkRelay.Ownership
+  alias ZentlinkRelay.Ownership.Owner
 
   test "claims an unowned server locally and keeps later local requests local" do
     assert :local = Ownership.claim("server-a", "opaque-owner-a")
@@ -68,24 +68,24 @@ defmodule ZenticRelay.OwnershipTest do
   end
 end
 
-defmodule ZenticRelay.RerouteTest do
+defmodule ZentlinkRelay.RerouteTest do
   use ExUnit.Case, async: true
 
   test "renders an opaque reroute target into a configured response header" do
     assert %{"x-reroute-target" => "machine-opaque-id"} =
-             ZenticRelay.Reroute.headers({:reroute, "machine-opaque-id"}, "x-reroute-target")
+             ZentlinkRelay.Reroute.headers({:reroute, "machine-opaque-id"}, "x-reroute-target")
 
-    assert %{} = ZenticRelay.Reroute.headers(:local, "x-reroute-target")
+    assert %{} = ZentlinkRelay.Reroute.headers(:local, "x-reroute-target")
   end
 end
 
-defmodule ZenticRelay.DistributedOwnershipTest do
+defmodule ZentlinkRelay.DistributedOwnershipTest do
   use ExUnit.Case
 
-  alias ZenticRelay.Ownership
-  alias ZenticRelay.PartitionClient
+  alias ZentlinkRelay.Ownership
+  alias ZentlinkRelay.PartitionClient
 
-  @surge_count String.to_integer(System.get_env("ZENTIC_OWNERSHIP_SURGE_COUNT", "1000"))
+  @surge_count String.to_integer(System.get_env("ZENTLINK_OWNERSHIP_SURGE_COUNT", "1000"))
 
   setup_all do
     unless Node.alive?() do
@@ -356,18 +356,18 @@ defmodule ZenticRelay.DistributedOwnershipTest do
     load_module(peer, PartitionClient)
 
     config = %{
-      ZenticRelay.Config.defaults()
+      ZentlinkRelay.Config.defaults()
       | port: 0,
         ownership_target: Atom.to_string(peer),
         reroute_header: "x-reroute-target"
     }
 
-    :ok = :rpc.call(peer, :application, :set_env, [:zentic_relay, :runtime, config])
+    :ok = :rpc.call(peer, :application, :set_env, [:zentlink_relay, :runtime, config])
 
     {:ok, _applications} =
-      :rpc.call(peer, :application, :ensure_all_started, [:zentic_relay])
+      :rpc.call(peer, :application, :ensure_all_started, [:zentlink_relay])
 
-    :rpc.call(peer, :ranch, :get_port, [ZenticRelay.Listener])
+    :rpc.call(peer, :ranch, :get_port, [ZentlinkRelay.Listener])
   end
 
   defp load_module(peer, module) do
@@ -465,8 +465,8 @@ defmodule ZenticRelay.DistributedOwnershipTest do
   defp lookup_owner(observer, server_id) do
     result =
       if observer == node(),
-        do: :syn.lookup(:zentic_relay_owners, server_id),
-        else: :rpc.call(observer, :syn, :lookup, [:zentic_relay_owners, server_id])
+        do: :syn.lookup(:zentlink_relay_owners, server_id),
+        else: :rpc.call(observer, :syn, :lookup, [:zentlink_relay_owners, server_id])
 
     case result do
       {process, _metadata} -> node(process)
@@ -618,7 +618,7 @@ defmodule ZenticRelay.DistributedOwnershipTest do
   defp start_syn(peer) do
     :ok = :rpc.call(peer, :application, :set_env, [:syn, :strict_mode, true])
     {:ok, _applications} = :rpc.call(peer, :application, :ensure_all_started, [:syn])
-    :ok = :rpc.call(peer, :syn, :add_node_to_scopes, [[:zentic_relay_owners]])
+    :ok = :rpc.call(peer, :syn, :add_node_to_scopes, [[:zentlink_relay_owners]])
   end
 
   defp await_syn_cluster(nodes) do
@@ -629,7 +629,7 @@ defmodule ZenticRelay.DistributedOwnershipTest do
   defp await_syn_cluster(nodes, deadline) do
     members =
       Enum.map(nodes, fn peer ->
-        :rpc.call(peer, :syn, :subcluster_nodes, [:registry, :zentic_relay_owners])
+        :rpc.call(peer, :syn, :subcluster_nodes, [:registry, :zentlink_relay_owners])
       end)
 
     converged =

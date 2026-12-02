@@ -1,4 +1,4 @@
-defmodule ZenticRelay.RuntimeSupervisor do
+defmodule ZentlinkRelay.RuntimeSupervisor do
   @moduledoc false
 
   use Supervisor
@@ -8,8 +8,8 @@ defmodule ZenticRelay.RuntimeSupervisor do
   @impl true
   def init(config) do
     children = [
-      {ZenticRelay.Capacity, config},
-      {ZenticRelay.Listener, ref: ZenticRelay.Listener, config: config}
+      {ZentlinkRelay.Capacity, config},
+      {ZentlinkRelay.Listener, ref: ZentlinkRelay.Listener, config: config}
     ]
 
     Supervisor.init(children, strategy: :rest_for_one)

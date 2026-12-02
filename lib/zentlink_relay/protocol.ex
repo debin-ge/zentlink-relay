@@ -1,4 +1,4 @@
-defmodule ZenticRelay.Protocol do
+defmodule ZentlinkRelay.Protocol do
   @moduledoc false
 
   @maximum_frame_wire_bytes 32 * 1024 * 1024

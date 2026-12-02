@@ -1,16 +1,16 @@
-defmodule ZenticRelay.OperationsTest do
+defmodule ZentlinkRelay.OperationsTest do
   use ExUnit.Case, async: false
 
-  alias ZenticRelay.Operations
+  alias ZentlinkRelay.Operations
 
   setup do
-    ZenticRelay.Drain.cancel()
-    on_exit(&ZenticRelay.Drain.cancel/0)
+    ZentlinkRelay.Drain.cancel()
+    on_exit(&ZentlinkRelay.Drain.cancel/0)
     :ok
   end
 
   test "health is live while readiness refuses new work during a drain" do
-    ZenticRelay.Drain.begin()
+    ZentlinkRelay.Drain.begin()
     live = Operations.response("/health")
     draining = Operations.response("/ready")
 
@@ -22,29 +22,29 @@ defmodule ZenticRelay.OperationsTest do
     {status, _content_type, metrics} = Operations.response("/metrics")
 
     assert status == 200
-    assert metrics =~ "# TYPE zentic_relay_ready gauge"
-    assert metrics =~ "# TYPE zentic_relay_draining gauge"
-    assert metrics =~ "# TYPE zentic_relay_active_websockets gauge"
-    assert metrics =~ "# TYPE zentic_relay_active_sessions gauge"
-    assert metrics =~ "# TYPE zentic_relay_reroute_responses_total counter"
-    assert metrics =~ "# TYPE zentic_relay_frames_forwarded_total counter"
-    assert metrics =~ "# TYPE zentic_relay_bytes_forwarded_total counter"
-    assert metrics =~ "# TYPE zentic_relay_ingress_reserved_bytes gauge"
-    assert metrics =~ "# TYPE zentic_relay_inflight_delivery_bytes gauge"
-    assert metrics =~ "# TYPE zentic_relay_backpressured_sources gauge"
-    assert metrics =~ "# TYPE zentic_relay_delivery_wait_seconds histogram"
-    assert metrics =~ "# TYPE zentic_relay_frame_size_bytes histogram"
-    assert metrics =~ "# TYPE zentic_relay_beam_binary_memory_bytes gauge"
-    assert metrics =~ "zentic_relay_ready 1"
-    assert metrics =~ "zentic_relay_draining 0"
+    assert metrics =~ "# TYPE zentlink_relay_ready gauge"
+    assert metrics =~ "# TYPE zentlink_relay_draining gauge"
+    assert metrics =~ "# TYPE zentlink_relay_active_websockets gauge"
+    assert metrics =~ "# TYPE zentlink_relay_active_sessions gauge"
+    assert metrics =~ "# TYPE zentlink_relay_reroute_responses_total counter"
+    assert metrics =~ "# TYPE zentlink_relay_frames_forwarded_total counter"
+    assert metrics =~ "# TYPE zentlink_relay_bytes_forwarded_total counter"
+    assert metrics =~ "# TYPE zentlink_relay_ingress_reserved_bytes gauge"
+    assert metrics =~ "# TYPE zentlink_relay_inflight_delivery_bytes gauge"
+    assert metrics =~ "# TYPE zentlink_relay_backpressured_sources gauge"
+    assert metrics =~ "# TYPE zentlink_relay_delivery_wait_seconds histogram"
+    assert metrics =~ "# TYPE zentlink_relay_frame_size_bytes histogram"
+    assert metrics =~ "# TYPE zentlink_relay_beam_binary_memory_bytes gauge"
+    assert metrics =~ "zentlink_relay_ready 1"
+    assert metrics =~ "zentlink_relay_draining 0"
   end
 
   test "readiness and its metric stay false until the configured cluster floor is present" do
     visible_cluster_size =
-      length(:syn.subcluster_nodes(:registry, :zentic_relay_owners)) + 1
+      length(:syn.subcluster_nodes(:registry, :zentlink_relay_owners)) + 1
 
     config = %{
-      ZenticRelay.Config.defaults()
+      ZentlinkRelay.Config.defaults()
       | minimum_cluster_size: visible_cluster_size + 1
     }
 
@@ -52,15 +52,15 @@ defmodule ZenticRelay.OperationsTest do
     {_status, _content_type, metrics} = Operations.response("/metrics", config)
 
     assert {elem(readiness, 0), elem(readiness, 2)} == {503, ~s({"status":"unready"})}
-    assert metrics =~ "zentic_relay_ready 0"
+    assert metrics =~ "zentlink_relay_ready 0"
   end
 
   test "metrics recovers from an abrupt process failure without taking down the relay" do
-    supervisor = Process.whereis(ZenticRelay.Supervisor)
-    metrics = Process.whereis(ZenticRelay.Metrics)
+    supervisor = Process.whereis(ZentlinkRelay.Supervisor)
+    metrics = Process.whereis(ZentlinkRelay.Metrics)
     metrics_down = Process.monitor(metrics)
-    ZenticRelay.Metrics.inc(:reroute_responses)
-    reroutes_before_failure = ZenticRelay.Metrics.value(:reroute_responses)
+    ZentlinkRelay.Metrics.inc(:reroute_responses)
+    reroutes_before_failure = ZentlinkRelay.Metrics.value(:reroute_responses)
 
     Process.exit(metrics, :kill)
 
@@ -71,12 +71,12 @@ defmodule ZenticRelay.OperationsTest do
     assert Process.alive?(supervisor)
     assert Process.alive?(replacement)
     assert elem(response, 0) == 200
-    assert ZenticRelay.Metrics.value(:reroute_responses) == reroutes_before_failure
+    assert ZentlinkRelay.Metrics.value(:reroute_responses) == reroutes_before_failure
   end
 
   @tag timeout: 5_000
   test "readiness is bounded and unavailable while Capacity is stalled" do
-    capacity = Process.whereis(ZenticRelay.Capacity)
+    capacity = Process.whereis(ZentlinkRelay.Capacity)
     :ok = :sys.suspend(capacity)
 
     on_exit(fn ->
@@ -106,9 +106,9 @@ defmodule ZenticRelay.OperationsTest do
       await_no_active_websockets()
     end)
 
-    ZenticRelay.Metrics.inc(:reroute_responses)
-    reroutes = ZenticRelay.Metrics.value(:reroute_responses)
-    capacity = Process.whereis(ZenticRelay.Capacity)
+    ZentlinkRelay.Metrics.inc(:reroute_responses)
+    reroutes = ZentlinkRelay.Metrics.value(:reroute_responses)
+    capacity = Process.whereis(ZentlinkRelay.Capacity)
     :ok = :sys.suspend(capacity)
 
     on_exit(fn ->
@@ -120,23 +120,23 @@ defmodule ZenticRelay.OperationsTest do
     elapsed = System.monotonic_time(:millisecond) - started
 
     assert metrics =~ "HTTP/1.1 200 OK"
-    assert metrics =~ "zentic_relay_ready 0"
+    assert metrics =~ "zentlink_relay_ready 0"
     assert elapsed < 1_500
-    refute metrics =~ "zentic_relay_active_websockets"
-    refute metrics =~ "zentic_relay_ingress_reserved_bytes"
-    refute metrics =~ "zentic_relay_inflight_delivery_bytes"
-    refute metrics =~ "zentic_relay_backpressured_sources"
-    assert metrics =~ "zentic_relay_reroute_responses_total #{reroutes}"
-    assert metrics =~ "zentic_relay_active_sessions"
-    assert metrics =~ "zentic_relay_delivery_wait_seconds"
-    assert metrics =~ "zentic_relay_beam_binary_memory_bytes"
+    refute metrics =~ "zentlink_relay_active_websockets"
+    refute metrics =~ "zentlink_relay_ingress_reserved_bytes"
+    refute metrics =~ "zentlink_relay_inflight_delivery_bytes"
+    refute metrics =~ "zentlink_relay_backpressured_sources"
+    assert metrics =~ "zentlink_relay_reroute_responses_total #{reroutes}"
+    assert metrics =~ "zentlink_relay_active_sessions"
+    assert metrics =~ "zentlink_relay_delivery_wait_seconds"
+    assert metrics =~ "zentlink_relay_beam_binary_memory_bytes"
 
     :ok = :sys.resume(capacity)
     :ok = :gen_tcp.close(websocket)
   end
 
   defp open_websocket(server_id) do
-    port = ZenticRelay.Listener.port(ZenticRelay.Listener)
+    port = ZentlinkRelay.Listener.port(ZentlinkRelay.Listener)
     {:ok, socket} = :gen_tcp.connect(~c"127.0.0.1", port, [:binary, active: false])
     key = Base.encode64(:crypto.strong_rand_bytes(16))
 
@@ -155,7 +155,7 @@ defmodule ZenticRelay.OperationsTest do
   end
 
   defp http_get(path, timeout \\ 2_000) do
-    port = ZenticRelay.Listener.port(ZenticRelay.Listener)
+    port = ZentlinkRelay.Listener.port(ZentlinkRelay.Listener)
     {:ok, socket} = :gen_tcp.connect(~c"127.0.0.1", port, [:binary, active: false])
     :ok = :gen_tcp.send(socket, "GET #{path} HTTP/1.0\r\nHost: relay.test\r\n\r\n")
     response = recv_all(socket, System.monotonic_time(:millisecond) + timeout, [])
@@ -179,7 +179,7 @@ defmodule ZenticRelay.OperationsTest do
   end
 
   defp await_metrics_replacement(previous, deadline) do
-    case Process.whereis(ZenticRelay.Metrics) do
+    case Process.whereis(ZentlinkRelay.Metrics) do
       replacement when is_pid(replacement) and replacement != previous ->
         replacement
 
@@ -200,7 +200,7 @@ defmodule ZenticRelay.OperationsTest do
 
   defp await_no_active_websockets(deadline) do
     cond do
-      ZenticRelay.Metrics.value(:active_websockets) == 0 ->
+      ZentlinkRelay.Metrics.value(:active_websockets) == 0 ->
         :ok
 
       System.monotonic_time(:millisecond) >= deadline ->

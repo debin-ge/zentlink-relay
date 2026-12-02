@@ -1,4 +1,4 @@
-defmodule ZenticRelay.StaticCluster do
+defmodule ZentlinkRelay.StaticCluster do
   @moduledoc "Connects configured BEAM peers independently of DNS discovery."
   use GenServer
 

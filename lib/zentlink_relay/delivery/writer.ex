@@ -1,9 +1,9 @@
-defmodule ZenticRelay.Delivery.Writer do
+defmodule ZentlinkRelay.Delivery.Writer do
   @moduledoc false
 
   use GenServer
 
-  alias ZenticRelay.Delivery.Deadline
+  alias ZentlinkRelay.Delivery.Deadline
 
   @type token :: reference()
   def start(destination, delivery_timeout_ms, control_queue_bytes),
@@ -62,8 +62,8 @@ defmodule ZenticRelay.Delivery.Writer do
 
   def handle_call({:write, token, opcode, payload}, from, %{active: %{token: token}} = state) do
     reference = make_ref()
-    ZenticRelay.Metrics.inc(:frames_forwarded)
-    ZenticRelay.Metrics.inc(:bytes_forwarded, byte_size(payload))
+    ZentlinkRelay.Metrics.inc(:frames_forwarded)
+    ZentlinkRelay.Metrics.inc(:bytes_forwarded, byte_size(payload))
     send(state.destination, {:relay_frame, self(), reference, opcode, payload})
     send(state.destination, {:relay_write_barrier, self(), reference})
     active = %{state.active | write: from, write_reference: reference}
@@ -105,7 +105,7 @@ defmodule ZenticRelay.Delivery.Writer do
            queued_control_bytes: state.queued_control_bytes + bytes
        }}
     else
-      ZenticRelay.Metrics.inc(:slow_consumer_disconnects)
+      ZentlinkRelay.Metrics.inc(:slow_consumer_disconnects)
       send(state.destination, {:relay_close, 1013, "Slow consumer"})
       {:stop, :normal, {:error, :timeout}, reject_all(state, {:error, :timeout})}
     end
@@ -117,8 +117,8 @@ defmodule ZenticRelay.Delivery.Writer do
   end
 
   def handle_info({:reservation_timeout, token}, %{active: %{token: token}} = state) do
-    ZenticRelay.Metrics.inc(:delivery_timeouts)
-    ZenticRelay.Metrics.inc(:slow_consumer_disconnects)
+    ZentlinkRelay.Metrics.inc(:delivery_timeouts)
+    ZentlinkRelay.Metrics.inc(:slow_consumer_disconnects)
     send(state.destination, {:relay_close, 1013, "Slow consumer"})
     {:stop, :normal, reject_all(state, {:error, :timeout})}
   end
@@ -224,16 +224,16 @@ defmodule ZenticRelay.Delivery.Writer do
   defp start_control(payload, deadline, state) do
     case Deadline.remaining(deadline) do
       0 ->
-        ZenticRelay.Metrics.inc(:delivery_timeouts)
-        ZenticRelay.Metrics.inc(:slow_consumer_disconnects)
+        ZentlinkRelay.Metrics.inc(:delivery_timeouts)
+        ZentlinkRelay.Metrics.inc(:slow_consumer_disconnects)
         send(state.destination, {:relay_close, 1013, "Slow consumer"})
         {:expired, reject_all(state, {:error, :timeout})}
 
       timeout ->
         reference = make_ref()
         timer = Process.send_after(self(), {:reservation_timeout, reference}, timeout)
-        ZenticRelay.Metrics.inc(:frames_forwarded)
-        ZenticRelay.Metrics.inc(:bytes_forwarded, byte_size(payload))
+        ZentlinkRelay.Metrics.inc(:frames_forwarded)
+        ZentlinkRelay.Metrics.inc(:bytes_forwarded, byte_size(payload))
         send(state.destination, {:relay_frame, self(), reference, :text, payload})
         send(state.destination, {:relay_write_barrier, self(), reference})
 

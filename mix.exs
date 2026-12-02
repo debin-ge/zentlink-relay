@@ -1,20 +1,20 @@
-defmodule ZenticRelay.MixProject do
+defmodule ZentlinkRelay.MixProject do
   use Mix.Project
 
   def project do
     [
-      app: :zentic_relay,
+      app: :zentlink_relay,
       version: "0.1.0",
       elixir: "~> 1.20",
       elixirc_paths: elixirc_paths(Mix.env()),
       start_permanent: Mix.env() == :prod,
-      releases: [zentic_relay: [include_executables_for: [:unix]]],
+      releases: [zentlink_relay: [include_executables_for: [:unix]]],
       deps: deps()
     ]
   end
 
   def application,
-    do: [extra_applications: [:logger, :syn, :cowboy], mod: {ZenticRelay.Application, []}]
+    do: [extra_applications: [:logger, :syn, :cowboy], mod: {ZentlinkRelay.Application, []}]
 
   defp elixirc_paths(:test), do: ["lib", "test/support"]
   defp elixirc_paths(_environment), do: ["lib"]

@@ -1,4 +1,4 @@
-defmodule ZenticRelay.HandshakeValidation do
+defmodule ZentlinkRelay.HandshakeValidation do
   @moduledoc false
 
   import Bitwise, only: [<<<: 2]

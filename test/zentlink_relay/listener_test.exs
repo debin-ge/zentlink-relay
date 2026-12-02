@@ -1,15 +1,15 @@
-defmodule ZenticRelay.ListenerTest do
+defmodule ZentlinkRelay.ListenerTest do
   use ExUnit.Case, async: false
 
   import Bitwise
 
-  @capacity_mutation_timeout_ms ZenticRelay.Config.defaults().capacity_mutation_timeout_ms
+  @capacity_mutation_timeout_ms ZentlinkRelay.Config.defaults().capacity_mutation_timeout_ms
 
   setup do
-    assert ZenticRelay.Metrics.value(:active_websockets) == 0
+    assert ZentlinkRelay.Metrics.value(:active_websockets) == 0
 
     on_exit(fn ->
-      assert_eventually(fn -> ZenticRelay.Metrics.value(:active_websockets) == 0 end)
+      assert_eventually(fn -> ZentlinkRelay.Metrics.value(:active_websockets) == 0 end)
     end)
 
     :ok
@@ -19,16 +19,16 @@ defmodule ZenticRelay.ListenerTest do
     listener = {:listener_test, System.unique_integer([:positive])}
 
     start_supervised!(
-      {ZenticRelay.Listener,
+      {ZentlinkRelay.Listener,
        ref: listener,
-       config: ZenticRelay.Config.defaults(),
+       config: ZentlinkRelay.Config.defaults(),
        ip: {127, 0, 0, 1},
        port: 0,
        acceptors: 1,
        max_connections: 10}
     )
 
-    port = ZenticRelay.Listener.port(listener)
+    port = ZentlinkRelay.Listener.port(listener)
     {:ok, socket} = :gen_tcp.connect(~c"127.0.0.1", port, [:binary, active: false])
     :ok = :gen_tcp.send(socket, "GET /health HTTP/1.1\r\nHost: relay.test\r\n\r\n")
     {:ok, response} = :gen_tcp.recv(socket, 0, 2_000)
@@ -41,9 +41,9 @@ defmodule ZenticRelay.ListenerTest do
     listener = {:listener_http_idle, System.unique_integer([:positive])}
 
     start_supervised!(
-      {ZenticRelay.Listener,
+      {ZentlinkRelay.Listener,
        ref: listener,
-       config: ZenticRelay.Config.defaults(),
+       config: ZentlinkRelay.Config.defaults(),
        ip: {127, 0, 0, 1},
        port: 0,
        acceptors: 1,
@@ -52,7 +52,7 @@ defmodule ZenticRelay.ListenerTest do
        http_idle_timeout_ms: 100}
     )
 
-    port = ZenticRelay.Listener.port(listener)
+    port = ZentlinkRelay.Listener.port(listener)
     {:ok, stalled} = :gen_tcp.connect(~c"127.0.0.1", port, [:binary, active: false])
 
     on_exit(fn ->
@@ -84,12 +84,12 @@ defmodule ZenticRelay.ListenerTest do
 
   test "the active WebSocket ceiling rejects exactly at capacity and releases on close" do
     reference = {:listener_budget, System.unique_integer([:positive])}
-    rejections = ZenticRelay.Metrics.value(:connection_rejections)
+    rejections = ZentlinkRelay.Metrics.value(:connection_rejections)
 
     start_supervised!(
-      {ZenticRelay.Listener,
+      {ZentlinkRelay.Listener,
        ref: reference,
-       config: ZenticRelay.Config.defaults(),
+       config: ZentlinkRelay.Config.defaults(),
        ip: {127, 0, 0, 1},
        port: 0,
        acceptors: 2,
@@ -97,38 +97,38 @@ defmodule ZenticRelay.ListenerTest do
        max_websockets: 2}
     )
 
-    port = ZenticRelay.Listener.port(reference)
+    port = ZentlinkRelay.Listener.port(reference)
     rejected_server_id = "budget-third-#{System.unique_integer([:positive])}"
     first = open_websocket(port, "budget-first")
     second = open_websocket(port, "budget-second")
 
-    assert ZenticRelay.Capacity.active_connections(reference) == 2
+    assert ZentlinkRelay.Capacity.active_connections(reference) == 2
     assert http_get(port, "/ready") =~ "HTTP/1.1 503 Service Unavailable"
 
     rejected = connect_and_request_websocket(port, rejected_server_id)
     assert {:ok, response} = :gen_tcp.recv(rejected, 0, 2_000)
     assert response =~ "HTTP/1.1 503 Service Unavailable"
     assert response =~ "Relay connection capacity"
-    assert ZenticRelay.Metrics.value(:connection_rejections) == rejections + 1
-    assert ZenticRelay.Ownership.resolve(rejected_server_id) == :unowned
+    assert ZentlinkRelay.Metrics.value(:connection_rejections) == rejections + 1
+    assert ZentlinkRelay.Ownership.resolve(rejected_server_id) == :unowned
     :ok = :gen_tcp.close(rejected)
 
     :ok = :gen_tcp.close(first)
-    assert_eventually(fn -> ZenticRelay.Capacity.active_connections(reference) == 1 end)
+    assert_eventually(fn -> ZentlinkRelay.Capacity.active_connections(reference) == 1 end)
     assert http_get(port, "/ready") =~ "HTTP/1.1 200 OK"
 
     replacement = open_websocket(port, rejected_server_id)
-    assert ZenticRelay.Capacity.active_connections(reference) == 2
+    assert ZentlinkRelay.Capacity.active_connections(reference) == 2
 
     :ok = :gen_tcp.close(second)
     :ok = :gen_tcp.close(replacement)
-    assert_eventually(fn -> ZenticRelay.Capacity.active_connections(reference) == 0 end)
+    assert_eventually(fn -> ZentlinkRelay.Capacity.active_connections(reference) == 0 end)
   end
 
   @tag timeout: 15_000
   test "a timed-out upgrade invalidates its Capacity and listener epoch" do
-    reference = ZenticRelay.Listener
-    port = ZenticRelay.Listener.port(reference)
+    reference = ZentlinkRelay.Listener
+    port = ZentlinkRelay.Listener.port(reference)
     initial_connections = MapSet.new(:ranch.procs(reference, :connections))
     established = open_websocket(port, "stalled-capacity-existing")
 
@@ -148,8 +148,8 @@ defmodule ZenticRelay.ListenerTest do
       |> MapSet.to_list()
 
     established_monitor = Process.monitor(established_connection)
-    capacity = Process.whereis(ZenticRelay.Capacity)
-    listener = runtime_child(ZenticRelay.Listener)
+    capacity = Process.whereis(ZentlinkRelay.Capacity)
+    listener = runtime_child(ZentlinkRelay.Listener)
     existing_connections = MapSet.new(:ranch.procs(reference, :connections))
     capacity_monitor = Process.monitor(capacity)
     listener_monitor = Process.monitor(listener)
@@ -186,19 +186,19 @@ defmodule ZenticRelay.ListenerTest do
                    2_000
 
     assert_receive {:DOWN, ^connection_monitor, :process, ^connection, _stalled_reason}, 2_000
-    assert_eventually(fn -> Process.whereis(ZenticRelay.Capacity) != capacity end)
-    assert_eventually(fn -> runtime_child(ZenticRelay.Listener) != listener end)
-    assert ZenticRelay.Capacity.active_connections(reference) == 0
-    assert ZenticRelay.Metrics.value(:active_websockets) == 0
-    assert ZenticRelay.Ownership.resolve("stalled-capacity-command") == :unowned
+    assert_eventually(fn -> Process.whereis(ZentlinkRelay.Capacity) != capacity end)
+    assert_eventually(fn -> runtime_child(ZentlinkRelay.Listener) != listener end)
+    assert ZentlinkRelay.Capacity.active_connections(reference) == 0
+    assert ZentlinkRelay.Metrics.value(:active_websockets) == 0
+    assert ZentlinkRelay.Ownership.resolve("stalled-capacity-command") == :unowned
 
     replacement = open_websocket(port, "stalled-capacity-command")
 
     :ok = :gen_tcp.close(socket)
     :ok = :gen_tcp.close(established)
     :ok = :gen_tcp.close(replacement)
-    assert_eventually(fn -> ZenticRelay.Capacity.active_connections(reference) == 0 end)
-    assert_eventually(fn -> ZenticRelay.Metrics.value(:active_websockets) == 0 end)
+    assert_eventually(fn -> ZentlinkRelay.Capacity.active_connections(reference) == 0 end)
+    assert_eventually(fn -> ZentlinkRelay.Metrics.value(:active_websockets) == 0 end)
   end
 
   @tag timeout: 5_000
@@ -206,9 +206,9 @@ defmodule ZenticRelay.ListenerTest do
     reference = {:listener_stalled_disconnect, System.unique_integer([:positive])}
 
     start_supervised!(
-      {ZenticRelay.Listener,
+      {ZentlinkRelay.Listener,
        ref: reference,
-       config: ZenticRelay.Config.defaults(),
+       config: ZentlinkRelay.Config.defaults(),
        ip: {127, 0, 0, 1},
        port: 0,
        acceptors: 1,
@@ -216,7 +216,7 @@ defmodule ZenticRelay.ListenerTest do
        max_websockets: 1}
     )
 
-    capacity = Process.whereis(ZenticRelay.Capacity)
+    capacity = Process.whereis(ZentlinkRelay.Capacity)
     :ok = :sys.suspend(capacity)
 
     on_exit(fn ->
@@ -225,7 +225,7 @@ defmodule ZenticRelay.ListenerTest do
 
     socket =
       reference
-      |> ZenticRelay.Listener.port()
+      |> ZentlinkRelay.Listener.port()
       |> connect_and_request_websocket("stalled-capacity-disconnect")
 
     assert {:error, :timeout} = :gen_tcp.recv(socket, 0, 100)
@@ -234,52 +234,52 @@ defmodule ZenticRelay.ListenerTest do
 
     :ok = :sys.resume(capacity)
 
-    assert Process.whereis(ZenticRelay.Capacity) == capacity
-    assert ZenticRelay.Capacity.active_connections(reference) == 0
+    assert Process.whereis(ZentlinkRelay.Capacity) == capacity
+    assert ZentlinkRelay.Capacity.active_connections(reference) == 0
 
     replacement =
       reference
-      |> ZenticRelay.Listener.port()
+      |> ZentlinkRelay.Listener.port()
       |> open_websocket("stalled-capacity-replacement")
 
     :ok = :gen_tcp.close(replacement)
-    assert_eventually(fn -> ZenticRelay.Capacity.active_connections(reference) == 0 end)
-    assert_eventually(fn -> ZenticRelay.Metrics.value(:active_websockets) == 0 end)
+    assert_eventually(fn -> ZentlinkRelay.Capacity.active_connections(reference) == 0 end)
+    assert_eventually(fn -> ZentlinkRelay.Metrics.value(:active_websockets) == 0 end)
   end
 
   @tag timeout: 8_000
   test "a timed-out watermark mutation invalidates its Capacity epoch" do
-    capacity = Process.whereis(ZenticRelay.Capacity)
+    capacity = Process.whereis(ZentlinkRelay.Capacity)
     capacity_monitor = Process.monitor(capacity)
     :ok = :sys.suspend(capacity)
 
     on_exit(fn ->
       if Process.alive?(capacity), do: :sys.resume(capacity)
-      ZenticRelay.Capacity.set_watermark(0, @capacity_mutation_timeout_ms)
+      ZentlinkRelay.Capacity.set_watermark(0, @capacity_mutation_timeout_ms)
     end)
 
     control =
       Task.async(fn ->
-        ZenticRelay.Capacity.set_watermark(1, @capacity_mutation_timeout_ms)
+        ZentlinkRelay.Capacity.set_watermark(1, @capacity_mutation_timeout_ms)
       end)
 
     assert Task.await(control, 6_000) == {:error, :unavailable}
     assert_receive {:DOWN, ^capacity_monitor, :process, ^capacity, :killed}, 2_000
 
     assert_eventually(fn ->
-      replacement = Process.whereis(ZenticRelay.Capacity)
+      replacement = Process.whereis(ZentlinkRelay.Capacity)
       is_pid(replacement) and replacement != capacity
     end)
 
-    replacement = Process.whereis(ZenticRelay.Capacity)
+    replacement = Process.whereis(ZentlinkRelay.Capacity)
     assert is_pid(replacement)
 
     assert {:available, %{admission: :open}} =
-             ZenticRelay.Capacity.status(ZenticRelay.Listener, 20_000)
+             ZentlinkRelay.Capacity.status(ZentlinkRelay.Listener, 20_000)
   end
 
   defp runtime_child(id) do
-    ZenticRelay.RuntimeSupervisor
+    ZentlinkRelay.RuntimeSupervisor
     |> Supervisor.which_children()
     |> Enum.find_value(fn
       {^id, process, _type, _modules} -> process
@@ -289,10 +289,10 @@ defmodule ZenticRelay.ListenerTest do
 
   test "the active WebSocket gauge reconciles when the heap fuse kills a socket" do
     reference = {:listener_heap_fuse, System.unique_integer([:positive])}
-    config = %{ZenticRelay.Config.defaults() | websocket_max_heap_words: 65_536}
+    config = %{ZentlinkRelay.Config.defaults() | websocket_max_heap_words: 65_536}
 
     start_supervised!(
-      {ZenticRelay.Listener,
+      {ZentlinkRelay.Listener,
        ref: reference,
        config: config,
        ip: {127, 0, 0, 1},
@@ -302,85 +302,85 @@ defmodule ZenticRelay.ListenerTest do
        max_websockets: 2}
     )
 
-    socket = open_websocket(ZenticRelay.Listener.port(reference), "heap-fuse")
-    assert_eventually(fn -> ZenticRelay.Metrics.value(:active_websockets) == 1 end)
+    socket = open_websocket(ZentlinkRelay.Listener.port(reference), "heap-fuse")
+    assert_eventually(fn -> ZentlinkRelay.Metrics.value(:active_websockets) == 1 end)
 
     payload = :binary.copy(<<0x5A>>, 1024 * 1024)
     :ok = :gen_tcp.send(socket, :cow_ws.masked_frame({:binary, payload}, 0x11223344))
 
-    assert_eventually(fn -> ZenticRelay.Capacity.active_connections(reference) == 0 end)
-    assert ZenticRelay.Metrics.value(:active_websockets) == 0
+    assert_eventually(fn -> ZentlinkRelay.Capacity.active_connections(reference) == 0 end)
+    assert ZentlinkRelay.Metrics.value(:active_websockets) == 0
   end
 
   test "a queued reservation expiry cannot release an attached connection" do
     namespace = {:stale_expiry, System.unique_integer([:positive])}
 
     assert {:ok, token} =
-             ZenticRelay.Capacity.admit_connection(namespace, 1, @capacity_mutation_timeout_ms)
+             ZentlinkRelay.Capacity.admit_connection(namespace, 1, @capacity_mutation_timeout_ms)
 
     assert {:ok, _capacity} =
-             ZenticRelay.Capacity.attach_connection(token, @capacity_mutation_timeout_ms)
+             ZentlinkRelay.Capacity.attach_connection(token, @capacity_mutation_timeout_ms)
 
-    send(ZenticRelay.Capacity, {:expire, token})
+    send(ZentlinkRelay.Capacity, {:expire, token})
 
-    assert ZenticRelay.Capacity.active_connections(namespace) == 1
-    assert :ok = ZenticRelay.Capacity.release_connection(token)
-    assert ZenticRelay.Capacity.active_connections(namespace) == 0
+    assert ZentlinkRelay.Capacity.active_connections(namespace) == 1
+    assert :ok = ZentlinkRelay.Capacity.release_connection(token)
+    assert ZentlinkRelay.Capacity.active_connections(namespace) == 0
   end
 
   test "pressure shedding makes message admission terminal for the selected socket" do
     namespace = {:shedding_terminal, System.unique_integer([:positive])}
-    watermark = ZenticRelay.Config.defaults().memory_watermark_bytes
+    watermark = ZentlinkRelay.Config.defaults().memory_watermark_bytes
 
     on_exit(fn ->
-      ZenticRelay.Capacity.set_watermark(watermark, @capacity_mutation_timeout_ms)
+      ZentlinkRelay.Capacity.set_watermark(watermark, @capacity_mutation_timeout_ms)
     end)
 
     assert {:ok, connection} =
-             ZenticRelay.Capacity.admit_connection(namespace, 1, @capacity_mutation_timeout_ms)
+             ZentlinkRelay.Capacity.admit_connection(namespace, 1, @capacity_mutation_timeout_ms)
 
     assert {:ok, _capacity} =
-             ZenticRelay.Capacity.attach_connection(connection, @capacity_mutation_timeout_ms)
+             ZentlinkRelay.Capacity.attach_connection(connection, @capacity_mutation_timeout_ms)
 
     assert {:ok, message} =
-             ZenticRelay.Capacity.admit_message(1, @capacity_mutation_timeout_ms)
+             ZentlinkRelay.Capacity.admit_message(1, @capacity_mutation_timeout_ms)
 
-    assert :ok = ZenticRelay.Capacity.set_watermark(1, @capacity_mutation_timeout_ms)
-    assert :ok = ZenticRelay.Capacity.check_now(@capacity_mutation_timeout_ms)
-
-    assert {:error, :closed} =
-             ZenticRelay.Capacity.admit_message(1, @capacity_mutation_timeout_ms)
+    assert :ok = ZentlinkRelay.Capacity.set_watermark(1, @capacity_mutation_timeout_ms)
+    assert :ok = ZentlinkRelay.Capacity.check_now(@capacity_mutation_timeout_ms)
 
     assert {:error, :closed} =
-             ZenticRelay.Capacity.start_delivery(message, @capacity_mutation_timeout_ms)
+             ZentlinkRelay.Capacity.admit_message(1, @capacity_mutation_timeout_ms)
 
-    assert :ok = ZenticRelay.Capacity.release_connection(connection)
+    assert {:error, :closed} =
+             ZentlinkRelay.Capacity.start_delivery(message, @capacity_mutation_timeout_ms)
+
+    assert :ok = ZentlinkRelay.Capacity.release_connection(connection)
   end
 
   test "one pressure check sheds enough real sockets for the current memory overshoot" do
-    port = ZenticRelay.Listener.port(ZenticRelay.Listener)
+    port = ZentlinkRelay.Listener.port(ZentlinkRelay.Listener)
     first = open_websocket(port, "pressure-batch-first")
     second = open_websocket(port, "pressure-batch-second")
 
     assert_eventually(
-      fn -> ZenticRelay.Metrics.value(:active_websockets) == 2 end,
+      fn -> ZentlinkRelay.Metrics.value(:active_websockets) == 2 end,
       @capacity_mutation_timeout_ms
     )
 
     padding = :binary.copy(<<0x4D>>, 40 * 1024 * 1024)
-    maximum_message = ZenticRelay.Protocol.maximum_message_payload_bytes()
+    maximum_message = ZentlinkRelay.Protocol.maximum_message_payload_bytes()
     :erlang.garbage_collect(self())
     watermark = :erlang.memory(:total) - maximum_message - 1
     assert watermark > 0
 
-    on_exit(fn -> ZenticRelay.Capacity.set_watermark(0, @capacity_mutation_timeout_ms) end)
-    assert :ok = ZenticRelay.Capacity.set_watermark(watermark, @capacity_mutation_timeout_ms)
-    assert :ok = ZenticRelay.Capacity.check_now(@capacity_mutation_timeout_ms)
+    on_exit(fn -> ZentlinkRelay.Capacity.set_watermark(0, @capacity_mutation_timeout_ms) end)
+    assert :ok = ZentlinkRelay.Capacity.set_watermark(watermark, @capacity_mutation_timeout_ms)
+    assert :ok = ZentlinkRelay.Capacity.check_now(@capacity_mutation_timeout_ms)
     assert byte_size(padding) == 40 * 1024 * 1024
-    assert :ok = ZenticRelay.Capacity.set_watermark(0, @capacity_mutation_timeout_ms)
+    assert :ok = ZentlinkRelay.Capacity.set_watermark(0, @capacity_mutation_timeout_ms)
 
     assert_eventually(
-      fn -> ZenticRelay.Metrics.value(:active_websockets) == 0 end,
+      fn -> ZentlinkRelay.Metrics.value(:active_websockets) == 0 end,
       @capacity_mutation_timeout_ms
     )
 

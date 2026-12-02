@@ -10,11 +10,11 @@ RUN mix compile && mix release
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 libsctp1 openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY --from=build /app/_build/prod/rel/zentic_relay ./
+COPY --from=build /app/_build/prod/rel/zentlink_relay ./
 ENV HOME=/app \
-    ZENTIC_RELAY_HOST=0.0.0.0 \
-    ZENTIC_RELAY_PORT=4000 \
-    ZENTIC_RELAY_DRAIN=false
+    ZENTLINK_RELAY_HOST=0.0.0.0 \
+    ZENTLINK_RELAY_PORT=4000 \
+    ZENTLINK_RELAY_DRAIN=false
 EXPOSE 4000
-ENTRYPOINT ["/app/bin/zentic_relay"]
+ENTRYPOINT ["/app/bin/zentlink_relay"]
 CMD ["start"]

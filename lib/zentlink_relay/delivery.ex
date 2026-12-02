@@ -1,7 +1,7 @@
-defmodule ZenticRelay.Delivery do
+defmodule ZentlinkRelay.Delivery do
   @moduledoc false
 
-  alias ZenticRelay.Delivery.Writer
+  alias ZentlinkRelay.Delivery.Writer
 
   def deliver([], _opcode, _payload, _deadline), do: :ok
 

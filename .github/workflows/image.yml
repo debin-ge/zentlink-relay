@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: ghcr.io/debin-ge/zentic-relay
+  IMAGE: ghcr.io/debin-ge/zentlink-relay
 
 jobs:
   # Each architecture builds on its own runner, so nothing is emulated.

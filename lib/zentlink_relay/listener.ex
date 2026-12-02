@@ -1,9 +1,9 @@
-defmodule ZenticRelay.Listener do
+defmodule ZentlinkRelay.Listener do
   @moduledoc false
 
   def child_spec(options) do
     reference = Keyword.fetch!(options, :ref)
-    config = options |> Keyword.fetch!(:config) |> ZenticRelay.Config.normalize()
+    config = options |> Keyword.fetch!(:config) |> ZentlinkRelay.Config.normalize()
 
     reference
     |> :ranch.child_spec(
@@ -68,8 +68,8 @@ defmodule ZenticRelay.Listener do
       :cowboy_router.compile([
         {:_,
          [
-           {"/ws", ZenticRelay.Socket, socket_options},
-           {:_, ZenticRelay.Operations,
+           {"/ws", ZentlinkRelay.Socket, socket_options},
+           {:_, ZentlinkRelay.Operations,
             %{config: config, connection_budget: socket_options.connection_budget}}
          ]}
       ])

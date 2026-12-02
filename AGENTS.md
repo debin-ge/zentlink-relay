@@ -1,6 +1,6 @@
-# Zentic Relay — Agent Guide
+# Zentlink Relay — Agent Guide
 
-Zentic Relay is an Elixir/OTP WebSocket relay for Zentic. Cowboy/Ranch serves
+Zentlink Relay is an Elixir/OTP WebSocket relay for Zentlink. Cowboy/Ranch serves
 the listener; a per-serverId Owner and Syn registry keep each session on
 one BEAM node. Frames are end-to-end encrypted.
 

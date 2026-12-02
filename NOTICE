@@ -1,5 +1,5 @@
-Zentic Relay
-Modifications copyright 2026 the Zentic authors.
+Zentlink Relay
+Modifications copyright 2026 the Zentlink authors.
 
 This product is a modified version of Paseo Relay
 (https://github.com/getpaseo/paseo-relay), licensed under the Apache License,
@@ -9,8 +9,8 @@ Original work:
   Copyright 2026 Paseo contributors
 
 Changes from Paseo Relay, as required by section 4(b) of the Apache License:
-  - The product, modules and identifiers are renamed from Paseo to Zentic,
+  - The product, modules and identifiers are renamed from Paseo to Zentlink,
     so every file in this repository may differ from upstream.
-  - The reference deployment (relay-deploy/) moved to the zentic-deploy
-    repository; CI and image publishing are changed for the Zentic project.
+  - The reference deployment (relay-deploy/) moved to the zentlink-deploy
+    repository; CI and image publishing are changed for the Zentlink project.
   The git history of this repository records each change in detail.

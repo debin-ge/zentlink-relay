@@ -1,4 +1,4 @@
-defmodule ZenticRelay.Delivery.Deadline do
+defmodule ZentlinkRelay.Delivery.Deadline do
   @moduledoc false
 
   def after_ms(timeout_ms), do: System.monotonic_time(:millisecond) + timeout_ms

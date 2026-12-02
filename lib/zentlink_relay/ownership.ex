@@ -1,9 +1,9 @@
-defmodule ZenticRelay.Ownership do
+defmodule ZentlinkRelay.Ownership do
   @moduledoc false
 
-  alias ZenticRelay.Ownership.Owner
+  alias ZentlinkRelay.Ownership.Owner
 
-  @scope :zentic_relay_owners
+  @scope :zentlink_relay_owners
 
   def route(server_id, target),
     do: route(server_id, target, configured_minimum_cluster_size())
@@ -89,23 +89,23 @@ defmodule ZenticRelay.Ownership do
   defp lookup(server_id), do: :syn.lookup(@scope, server_id)
 
   defp draining? do
-    if Process.whereis(ZenticRelay.Drain), do: ZenticRelay.Drain.draining?(), else: false
+    if Process.whereis(ZentlinkRelay.Drain), do: ZentlinkRelay.Drain.draining?(), else: false
   end
 
   defp configured_minimum_cluster_size do
-    :zentic_relay
-    |> Application.get_env(:runtime, ZenticRelay.Config.defaults())
-    |> ZenticRelay.Config.normalize()
+    :zentlink_relay
+    |> Application.get_env(:runtime, ZentlinkRelay.Config.defaults())
+    |> ZentlinkRelay.Config.normalize()
     |> Map.fetch!(:minimum_cluster_size)
   end
 end
 
-defmodule ZenticRelay.Ownership.Owner do
+defmodule ZentlinkRelay.Ownership.Owner do
   use GenServer
 
-  alias ZenticRelay.Connection
-  alias ZenticRelay.Delivery.Deadline
-  alias ZenticRelay.Delivery.Writer
+  alias ZentlinkRelay.Connection
+  alias ZentlinkRelay.Delivery.Deadline
+  alias ZentlinkRelay.Delivery.Writer
 
   @reservation_ms 5_000
   @idle_ms 30_000
@@ -142,7 +142,7 @@ defmodule ZenticRelay.Ownership.Owner do
 
   @impl true
   def init({server_id, target}) do
-    case :syn.register(:zentic_relay_owners, server_id, self(), target) do
+    case :syn.register(:zentlink_relay_owners, server_id, self(), target) do
       :ok ->
         {:ok,
          %{

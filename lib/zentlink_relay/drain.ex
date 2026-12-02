@@ -1,4 +1,4 @@
-defmodule ZenticRelay.Drain do
+defmodule ZentlinkRelay.Drain do
   @moduledoc """
   Process-local admission state for graceful relay maintenance.
 
